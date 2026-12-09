@@ -69,7 +69,7 @@ Update `CONTRIBUTIONS.md` only after actual work and commits have been completed
 
 
 ## Expanded resource catalogue
-The catalogue contains 66 curated resource records across aptitude, logical reasoning, verbal ability, Python, SQL, statistics, data science, data analytics, machine learning, ML engineering, NLP, deep learning, system design, projects and interview preparation.
+The catalogue contains 71 curated resource records across aptitude, logical reasoning, verbal ability, Python, SQL, statistics, data science, data analytics, machine learning, ML engineering, NLP, deep learning, system design, projects and interview preparation.
 
 New records include:
 - `target_roles`: intended placement roles such as Data Scientist, Data Analyst, ML Engineer and General Placement.
@@ -85,7 +85,7 @@ The catalogue is a curated starter set, not an exhaustive or independently audit
 - Multiple named topics can be retrieved together.
 - A role explicitly stated in the current request takes precedence over a saved target role.
 - Project requests return dedicated hands-on project briefs, rather than generic resources that merely mention projects.
-- Five project briefs include dataset links and implementation objectives.
+- Project briefs include dataset links and implementation objectives.
 
 
 ## Version 6.6 – Multi-turn conversational context
@@ -104,3 +104,28 @@ The catalogue is a curated starter set, not an exhaustive or independently audit
 - Exclude resources already shown in the active follow-up chain before ranking and returning new results.
 - Return a clear no-more-results message instead of repeating resources when the matching catalogue is exhausted.
 - Added tests for ID persistence, new-result pagination, and graceful catalogue exhaustion.
+
+
+## Version 6.8 – Unsupported-topic handling and UI alignment
+- Recognize explicit quantum-computing requests as a distinct topic, even though the current catalogue has no quantum-computing resources.
+- Return a clear no-match response instead of allowing semantic similarity or a saved target role to surface unrelated resources.
+- Display L5–L8 in the Streamlit sidebar so the visible capability list matches the implemented features.
+- Add regression tests for unsupported-topic detection and saved-role fallback prevention.
+- Ensure SQLite connections are closed after each transaction, eliminating resource warnings.
+
+
+## Version 6.9 – Generic unsupported-topic handling
+- Detect explicit subject phrases in common requests such as "resources for X", "courses about X" and "what about X".
+- Compare requested subject terms with the resource catalogue taxonomy (categories, skills and resource titles), rather than hardcoding individual unsupported topics.
+- If a request contains an unsupported topic, return a clear no-match response instead of surfacing semantically similar but unrelated resources.
+- Mixed requests containing supported and unsupported topics are not silently narrowed to only the supported topic.
+- Generic placement requests and recognized roles are excluded from unsupported-topic detection.
+- Added regression tests for quantum computing, cybersecurity, blockchain, mixed-topic requests and supported-topic false positives.
+
+This is a lightweight, catalogue-aware heuristic suitable for the assignment prototype. Ambiguous or unusually phrased topics may still require broader intent parsing or a language-model-based classifier.
+
+
+## V7.0 update
+- Added a visible V7.0 version marker in the Streamlit interface so the running deployment can be verified.
+- Strengthened and regression-tested unsupported compound-topic handling, including the exact "Quantum Computing" request when the catalogue contains the generic word "computing" in an unrelated resource title.
+- The saved target role must not be used as a fallback when an explicitly requested topic is unsupported.

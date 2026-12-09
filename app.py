@@ -6,12 +6,19 @@ from prepmate.memory import format_memory
 
 st.set_page_config(page_title="PrepMate | Placement Preparation Finder", page_icon="🎯", layout="wide")
 st.title("🎯 PrepMate")
-st.caption("Conversational Placement Preparation Resource Finder | BITS Pilani WILP – P22")
+st.caption("Conversational Placement Preparation Resource Finder | BITS Pilani WILP – P22 | Version 7.0")
 with st.sidebar:
     st.header("Student profile")
+    st.caption("PrepMate v7.0")
     profile_id = st.text_input("Profile ID", value="student_demo", help="Reuse this ID to load saved preferences in a later session.")
     st.info("Preferences are stored locally in SQLite. Use a non-sensitive demo profile ID.")
-    st.markdown("**Phase I capabilities**\n\n- L5: Persistent memory (SQLite)\n- L6: Semantic retrieval (Sentence Transformers + FAISS)")
+    st.markdown(
+        "**Phase I capabilities**\n\n"
+        "- L5: Persistent memory (SQLite)\n"
+        "- L6: Semantic retrieval (Sentence Transformers + FAISS)\n"
+        "- L7: Conversational context (recent turns)\n"
+        "- L8: Duplicate-free recommendations"
+    )
 
 @st.cache_resource(show_spinner="Loading embedding model and indexing the resource catalogue...")
 def load_engine():
