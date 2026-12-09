@@ -21,6 +21,38 @@ class FeatureV6Tests(unittest.TestCase):
         self.engine = PrepMateEngine(CatalogueRetriever())
         self.profile = "v6-feature-tests"
 
+    def test_unsupported_quantum_topic_does_not_fall_back_to_saved_role(self):
+        self.engine.respond(self.profile, "I am preparing for a Data Scientist role.")
+        out = self.engine.respond(self.profile, "Suggest resources for quantum computing.")
+        self.assertEqual(out["resources"], [])
+        self.assertIn("couldn't find resources for", out["text"])
+        self.assertNotIn("for the Data Scientist role", out["text"])
+
+    def test_quantum_computing_request_with_catalogue_word_overlap_is_rejected(self):
+        # The catalogue contains "computing" in an unrelated NumPy title, but
+        # that must not validate the unsupported compound topic "quantum computing".
+        self.engine.respond(self.profile, "I am preparing for a Data Scientist role.")
+        out = self.engine.respond(self.profile, "Suggest resources for Quantum Computing.")
+        self.assertEqual(out["resources"], [])
+        self.assertIn("quantum computing", out["text"].lower())
+        self.assertNotIn("for the Data Scientist role", out["text"])
+
+    def test_arbitrary_unsupported_topic_does_not_fall_back_to_saved_role(self):
+        self.engine.respond(self.profile, "I am preparing for a Data Scientist role.")
+        out = self.engine.respond(self.profile, "Suggest resources for cybersecurity.")
+        self.assertEqual(out["resources"], [])
+        self.assertIn("cybersecurity", out["text"])
+        self.assertIn("haven't substituted unrelated resources", out["text"])
+
+    def test_mixed_supported_and_unsupported_topics_are_not_silently_narrowed(self):
+        out = self.engine.respond(self.profile, "Suggest resources for Python and blockchain.")
+        self.assertEqual(out["resources"], [])
+        self.assertIn("blockchain", out["text"])
+
+    def test_generic_placement_request_is_not_treated_as_unsupported(self):
+        out = self.engine.respond(self.profile, "Suggest aptitude resources for placements.")
+        self.assertTrue(out["resources"])
+
     def test_aptitude_query_returns_aptitude_only(self):
         out = self.engine.respond(self.profile, "Suggest aptitude resources for placements.")
         self.assertTrue(out["resources"])
