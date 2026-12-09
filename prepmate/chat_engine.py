@@ -45,6 +45,101 @@ def requested_category(message):
     categories = requested_categories(message)
     return categories[0] if len(categories) == 1 else None
 
+def _catalogue_topic_vocabulary(retriever):
+    """Build a lightweight vocabulary from resource categories and skill tags."""
+    vocabulary = set()
+    # Keep known intent labels available for test/lightweight retrievers that
+    # expose search() but not their underlying catalogue records.
+    for label in list(CATEGORY_PATTERNS) + list(ROLE_PATTERNS):
+        vocabulary.update(re.findall(r"[a-z0-9+#.]+", label.lower()))
+    for resource in getattr(retriever, "resources", []):
+        values = [resource.get("category", ""), resource.get("title", "")]
+        values.extend(resource.get("skills", []))
+        for value in values:
+            vocabulary.update(re.findall(r"[a-z0-9+#.]+", str(value).lower()))
+    return vocabulary
+
+
+GENERIC_TOPIC_WORDS = {
+    "a", "an", "the", "my", "me", "some", "any", "more", "best",
+    "good", "top", "beginner", "basic", "basics", "intermediate",
+    "advanced", "expert", "practical", "hands", "on", "learning",
+    "resources", "resource", "courses", "course", "tutorials",
+    "tutorial", "materials", "material", "guides", "guide",
+    "books", "book", "practice", "problems", "problem",
+    "for", "about", "on", "in", "of", "and", "or", "with",
+    "please", "suggest", "recommend", "find", "give", "me",
+    "what", "how", "can", "you", "could", "would", "like",
+    "role", "job", "career", "preparation", "prep", "placements",
+    "placement", "interview", "interviews"
+}
+
+
+def _explicit_topic_phrases(message):
+    """Extract likely subject phrases from common resource/topic request wording."""
+    text = re.sub(r"\s+", " ", message.lower()).strip(" .?!")
+    candidates = []
+
+    patterns = [
+        r"\b(?:resources?|courses?|tutorials?|books?|guides?|materials?|practice problems?)\s+(?:for|about|on|in|covering)\s+(.+)$",
+        r"\b(?:what about|how about|learn about|study|focused on|focus on|covering)\s+(.+)$",
+        r"\b(?:for|about|on)\s+(.+)$",
+        r"\b(?:suggest|recommend|find|show me|give me)\s+(.+?)\s+(?:resources?|courses?|tutorials?|guides?)\b"
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            candidates.append(match.group(1))
+
+    phrases = []
+    for candidate in candidates:
+        # A conjunction separates independently requested subjects.
+        for part in re.split(r"\s+(?:and|or)\s+|[,;/]", candidate):
+            part = re.sub(r"\b(?:at the|at|level|for placements?)\b.*$", "", part).strip()
+            part = re.sub(r"^(?:the|a|an|my|some|any)\s+", "", part).strip()
+            part = re.sub(r"\b(?:beginner|basic|intermediate|advanced|expert|practical)\b", "", part)
+            part = re.sub(r"\s+", " ", part).strip(" .?!")
+            if part and part not in phrases:
+                phrases.append(part)
+    return phrases
+
+
+def unsupported_explicit_topics(message, retriever):
+    """
+    Identify explicit subject phrases absent from the resource catalogue.
+
+    Only resource/learning requests and contextual topic follow-ups are checked.
+    This prevents ordinary informational questions from being mistaken for
+    resource searches while still catching mixed supported/unsupported topics.
+    """
+    resource_intent = re.search(
+        r"\b(?:resources?|courses?|tutorials?|books?|guides?|materials?|practice|learn|study|suggest|recommend|find|show me|give me)\b",
+        message.lower()
+    )
+    if not resource_intent and not is_follow_up(message):
+        return []
+
+    vocabulary = _catalogue_topic_vocabulary(retriever)
+    unsupported = []
+    for phrase in _explicit_topic_phrases(message):
+        if requested_role(phrase):
+            continue
+        tokens = re.findall(r"[a-z0-9+#.]+", phrase.lower())
+        meaningful = [token for token in tokens if token not in GENERIC_TOPIC_WORDS]
+        if not meaningful:
+            continue
+        # A topic is supported only when every meaningful token is represented
+        # in the catalogue taxonomy. This deliberately checks the full phrase,
+        # not semantic similarity: a generic word such as "computing" appearing
+        # in an unrelated title (e.g. numerical computing) must not make
+        # "quantum computing" appear supported.
+        missing_tokens = [token for token in meaningful if token not in vocabulary]
+        if not missing_tokens:
+            continue
+        if phrase not in unsupported:
+            unsupported.append(phrase)
+    return unsupported
+
 def requested_role(message):
     """Return a role only when it is explicitly present in the current message."""
     text = message.lower()
@@ -154,6 +249,7 @@ class PrepMateEngine:
         context = resolve_request_context(clean, recent_turns)
         more_request = is_more_request(clean)
         excluded_resource_ids = previously_shown_resource_ids(recent_turns) if more_request else set()
+        unsupported_topics = unsupported_explicit_topics(clean, self.retriever)
 
         if is_memory_intent:
             target_role_question = any(term in lower for term in [
@@ -167,6 +263,14 @@ class PrepMateEngine:
                     answer = "You don't currently have a target role saved in your preparation profile. Tell me the role you're targeting, and I can save it."
             else:
                 answer = "Here is the preparation profile I have saved for you:\\n" + format_memory(memories)
+            results = []
+        elif unsupported_topics:
+            topic_text = ", ".join(f"**{topic}**" for topic in unsupported_topics)
+            answer = (
+                f"I couldn't find resources for {topic_text} in the current resource collection. "
+                "I haven't substituted unrelated resources. Try a topic available in the catalogue "
+                "or broaden your request."
+            )
             results = []
         else:
             categories = context["categories"]
