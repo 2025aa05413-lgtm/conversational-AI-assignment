@@ -1,131 +1,132 @@
-# PrepMate – P22 Placement Preparation Resource Finder
+# PrepMate – Conversational Placement Preparation Resource Finder
 
-A Python conversational application for placement-preparation resource discovery.
+PrepMate is a Python-based conversational application that helps students discover curated placement-preparation resources. Students can describe their target role, preferred skills, preparation timeline, experience level, and learning needs in natural language. The application uses saved profile information and conversational context to return relevant resources from its local catalogue.
 
-## Phase I capabilities
-- **L5 – Memory:** student preferences and goals persist in SQLite.
-- **L6 – Semantic retrieval:** sentence embeddings are searched using FAISS.
-- **L7 – Conversational context:** recent turns in SQLite are used to resolve elliptical follow-ups, carrying forward category and difficulty only when the new message depends on prior context.
-- **L8 – Resource diversity:** resource IDs shown to the student are persisted per turn; "more" requests exclude previously displayed items and clearly report when the catalogue is exhausted.
-- **L1–L3 foundation:** Streamlit conversational interface, application orchestration, controlled response logic and input validation.
+## Implementation overview
 
-The initial version does not require a paid LLM API. It uses controlled response generation so the retrieval and memory behavior is transparent and reproducible.
+PrepMate is implemented as a lightweight Streamlit application with a modular Python backend.
 
-## Requirements
-- Python 3.10+
-- Internet access on first launch to download `sentence-transformers/all-MiniLM-L6-v2`
+### Application flow
 
-## Setup
-```bash
-python -m venv .venv
-# macOS/Linux
-source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
-pip install -r requirements.txt
-```
+1. **Student interaction:** The Streamlit interface accepts natural-language requests and displays responses, resource details, links, and saved profile information.
+2. **Request processing:** The application validates the input, identifies the request intent, and resolves relevant topic, role, and difficulty constraints.
+3. **Context and profile handling:** The application reads recent conversation turns and saved student preferences to interpret follow-up requests and personalize retrieval.
+4. **Semantic retrieval:** A Sentence Transformer encodes the resource catalogue and user query. FAISS performs similarity search to identify candidate resources.
+5. **Filtering and ranking:** Candidate resources are constrained by explicitly requested topics, roles, and difficulty levels. Previously displayed resource IDs are excluded from additional-resource requests.
+6. **Response generation:** The application assembles a deterministic response from the selected resource metadata and displays it in the Streamlit interface.
 
-## Run
-```bash
-streamlit run app.py
-```
-Use the same Profile ID in the sidebar to retrieve saved memory in a later session.
+The application does not call a hosted generative LLM. Responses are assembled using controlled application logic and catalogue metadata.
 
-## Suggested demo conversation
-1. `I'm preparing for a Data Scientist role. I prefer Python and Machine Learning. I have 3 months.`
-2. `Suggest resources for advanced interview preparation.`
-3. `Can you suggest some advanced ones?` (inherits Python from turn 1)
-4. `What about SQL?` (switches topic while retaining Advanced)
-5. `What do you remember about my profile?`
+## Core capabilities
 
-## Tests
-```bash
-python -m unittest discover -s tests -v
-```
+- **Persistent student profile (L5):** Stores explicit student preferences and preparation goals in a local SQLite database. The same Profile ID can be used to retrieve the saved profile in a later session.
+- **Semantic resource retrieval (L6):** Uses Sentence Transformers and FAISS to search the curated resource catalogue based on the meaning of a request.
+- **Conversational context (L7):** Uses recent conversation turns to interpret follow-up requests. Missing topics or difficulty levels can be inherited from relevant context, while explicit details in the current message take precedence.
+- **Duplicate-free recommendations (L8):** Stores the IDs of resources already displayed and excludes them from subsequent requests for more resources. If the matching catalogue is exhausted, the application returns a clear no-more-results response.
+- **Topic and role constraints:** Treats explicitly requested topics as retrieval constraints, supports requests involving multiple topics, and gives a role stated in the current request precedence over a saved target role.
+- **Unsupported-topic handling:** Checks explicit subject requests against the resource catalogue. If a requested subject is not represented, the application returns a no-match response rather than substituting unrelated resources. Mixed supported and unsupported topic requests are not silently narrowed.
+- **Placement resource coverage:** Includes resources for aptitude, logical reasoning, verbal ability, Python, SQL, statistics, data science, data analytics, machine learning, ML engineering, NLP, deep learning, system design, projects, and interview preparation.
 
-## Structure
+## Resource catalogue
+
+The local catalogue is stored in `data/resources.json` and contains 71 curated resource records. Each record can include fields such as:
+
+- Resource title and unique ID
+- Category, skills, and difficulty level
+- Description and source URL
+- Target roles
+- Resource type, such as course, practice, documentation, guide, or learning path
+
+The catalogue is a curated starter collection, not a comprehensive or live index of learning materials. Provider access, prerequisites, pricing, and availability may change; check the source before relying on a resource.
+
+## Technology stack
+
+- **Python** – application logic and orchestration
+- **Streamlit** – conversational user interface
+- **SQLite** – persistent profile and conversation storage
+- **Sentence Transformers (`all-MiniLM-L6-v2`)** – text embeddings
+- **FAISS** – vector similarity search
+- **JSON** – curated resource catalogue
+
+## Project structure
+
 ```text
-PrepMate_P22/
+.
 ├── app.py
-├── prepmate/ (chat engine, memory, database, retriever, config)
-├── data/resources.json
+├── data/
+│   └── resources.json
+├── prepmate/
+│   ├── chat_engine.py
+│   ├── config.py
+│   ├── database.py
+│   ├── memory.py
+│   └── retriever.py
 ├── tests/
-├── evidence/
+├── .env.example
+├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
 
-## Current limitations
-- The resource catalogue is a small curated prototype, not a comprehensive or live job-resource index.
-- The embedding model downloads on first launch; this requires internet access.
-- The response layer is deterministic and does not yet use a generative LLM.
-- Profile extraction uses transparent regular expressions and may miss ambiguous phrasing.
-- No live job listings, application tracking or external account integrations are included.
+The `.prepmate/` directory is created locally at runtime to store the SQLite database. It is local application state and should not be committed to source control.
+
+## Requirements
+
+- Python 3.10 or later
+- Internet access on first launch to download the Sentence Transformer model
+
+## Setup
+
+Create and activate a virtual environment:
+
+```bash
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## Run the application
+
+```bash
+streamlit run app.py
+```
+
+Use the same Profile ID in the sidebar to access the saved profile and conversation history in later sessions.
+
+## Example interaction
+
+1. `I'm preparing for a Data Scientist role. I prefer Python and Machine Learning. I have 3 months.`
+2. `Suggest resources for advanced interview preparation.`
+3. `Can you suggest some advanced ones?`
+4. `What about SQL?`
+5. `What do you remember about my profile?`
+
+## Run tests
+
+Run the automated test suite from the project root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Limitations
+
+- The resource catalogue is curated and limited in scope; it is not a live or exhaustive resource index.
+- The embedding model is downloaded on first launch and requires internet access.
+- Responses are deterministic and do not use a generative LLM.
+- Profile extraction uses rule-based patterns and may not capture ambiguous or unusually phrased information.
+- The application does not provide live job listings, application tracking, or external account integrations.
 
 ## Privacy
-Data is stored in a local SQLite database under `.prepmate/`. Use synthetic profile IDs and do not enter sensitive information. The database is excluded from Git by `.gitignore`.
 
-## Team ownership
-Update `CONTRIBUTIONS.md` only after actual work and commits have been completed and verified.
-
-
-## Expanded resource catalogue
-The catalogue contains 71 curated resource records across aptitude, logical reasoning, verbal ability, Python, SQL, statistics, data science, data analytics, machine learning, ML engineering, NLP, deep learning, system design, projects and interview preparation.
-
-New records include:
-- `target_roles`: intended placement roles such as Data Scientist, Data Analyst, ML Engineer and General Placement.
-- `resource_type`: course, practice, documentation, guide, learning path or similar resource format.
-
-The retriever includes these metadata fields in the indexed text. The application displays title, category, level, description and source URL.
-
-The catalogue is a curated starter set, not an exhaustive or independently audited ranking of learning materials. Check provider access, prerequisites, pricing and current availability before relying on a resource. Some providers may require an account or paid subscription.
-
-
-## Version 6 improvements
-- Explicit topics in the current request are treated as hard retrieval constraints.
-- Multiple named topics can be retrieved together.
-- A role explicitly stated in the current request takes precedence over a saved target role.
-- Project requests return dedicated hands-on project briefs, rather than generic resources that merely mention projects.
-- Project briefs include dataset links and implementation objectives.
-
-
-## Version 6.6 – Multi-turn conversational context
-- Reads recent conversation turns before processing the current request.
-- Recognizes follow-up language such as "what about", "how about", "advanced ones", "more resources" and "same for".
-- Inherits a missing topic and/or difficulty from the most recent relevant resource request.
-- Explicit topics and difficulty levels in the current message take precedence over inherited context.
-- A standalone new topic request does not inherit an old difficulty.
-- Conversation context is derived from the recent conversation log; persistent student preferences remain in the separate `student_memory` table.
-
-
-## Version 6.7 – Duplicate-free resource recommendations
-- Persist stable resource IDs with each assistant response in SQLite.
-- Automatically migrate existing V6.6 databases by adding the `resource_ids` column when absent.
-- Detect explicit requests for additional resources separately from ordinary topic/difficulty changes.
-- Exclude resources already shown in the active follow-up chain before ranking and returning new results.
-- Return a clear no-more-results message instead of repeating resources when the matching catalogue is exhausted.
-- Added tests for ID persistence, new-result pagination, and graceful catalogue exhaustion.
-
-
-## Version 6.8 – Unsupported-topic handling and UI alignment
-- Recognize explicit quantum-computing requests as a distinct topic, even though the current catalogue has no quantum-computing resources.
-- Return a clear no-match response instead of allowing semantic similarity or a saved target role to surface unrelated resources.
-- Display L5–L8 in the Streamlit sidebar so the visible capability list matches the implemented features.
-- Add regression tests for unsupported-topic detection and saved-role fallback prevention.
-- Ensure SQLite connections are closed after each transaction, eliminating resource warnings.
-
-
-## Version 6.9 – Generic unsupported-topic handling
-- Detect explicit subject phrases in common requests such as "resources for X", "courses about X" and "what about X".
-- Compare requested subject terms with the resource catalogue taxonomy (categories, skills and resource titles), rather than hardcoding individual unsupported topics.
-- If a request contains an unsupported topic, return a clear no-match response instead of surfacing semantically similar but unrelated resources.
-- Mixed requests containing supported and unsupported topics are not silently narrowed to only the supported topic.
-- Generic placement requests and recognized roles are excluded from unsupported-topic detection.
-- Added regression tests for quantum computing, cybersecurity, blockchain, mixed-topic requests and supported-topic false positives.
-
-This is a lightweight, catalogue-aware heuristic suitable for the assignment prototype. Ambiguous or unusually phrased topics may still require broader intent parsing or a language-model-based classifier.
-
-
-## V7.0 update
-- Added a visible V7.0 version marker in the Streamlit interface so the running deployment can be verified.
-- Strengthened and regression-tested unsupported compound-topic handling, including the exact "Quantum Computing" request when the catalogue contains the generic word "computing" in an unrelated resource title.
-- The saved target role must not be used as a fallback when an explicitly requested topic is unsupported.
+Student profile details and conversation history are stored in a local SQLite database under `.prepmate/`. Use a non-sensitive Profile ID and avoid entering sensitive personal information. The runtime database and local environment files are excluded from Git through `.gitignore`.
